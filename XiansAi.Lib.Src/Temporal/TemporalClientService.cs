@@ -133,19 +133,50 @@ public class TemporalClientService : IDisposable
 
     private static TlsOptions? getTlsConfig(ServerSettings settings)
     {
+
         if (settings.FlowServerCertBase64 == null || settings.FlowServerPrivateKeyBase64 == null)
         {
+            _logger.LogWarning("Client certificate or private key missing - using plain connection");
             return null;
         }
+        
         var certBase64 = settings.FlowServerCertBase64;
         var cert = Convert.FromBase64String(certBase64);
         var privateKeyBase64 = settings.FlowServerPrivateKeyBase64;
         var privateKey = Convert.FromBase64String(privateKeyBase64);
-        return new()
+        
+
+        
+        var tlsOptions = new TlsOptions()
         {
             ClientCert = cert,
             ClientPrivateKey = privateKey,
         };
+        
+        // Add CA certificate if available
+        if (!string.IsNullOrEmpty(settings.FlowServerRootCACertBase64))
+        {
+            var caCert = Convert.FromBase64String(settings.FlowServerRootCACertBase64);
+            tlsOptions.ServerRootCACert = caCert;
+            _logger.LogInformation($"Using CA certificate for server validation (size: {caCert.Length} bytes)");
+        }
+        else
+        {
+            _logger.LogWarning("No CA certificate available - server validation may be limited");
+        }
+        
+        // Add domain for SNI if available
+        if (!string.IsNullOrEmpty(settings.FlowServerDomain))
+        {
+            tlsOptions.Domain = settings.FlowServerDomain;
+            _logger.LogInformation($"Using TLS domain for SNI: {settings.FlowServerDomain}");
+        }
+        else
+        {
+            _logger.LogWarning("No TLS domain available - SNI may not work properly");
+        }
+        
+        return tlsOptions;
     }
 
     public async Task DisconnectAsync()

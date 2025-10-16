@@ -11,6 +11,8 @@ public class ServerSettings
     public required string FlowServerNamespace { get; set; }
     public string? FlowServerCertBase64 { get; set; }
     public string? FlowServerPrivateKeyBase64 { get; set; }
+    public string? FlowServerRootCACertBase64 { get; set; }  // CA certificate for server validation
+    public string? FlowServerDomain { get; set; }  // TLS domain for SNI
     public required string ApiKey { get; set; }
     public required string? ProviderName { get; set; }
     public required string ModelName { get; set; }
@@ -111,6 +113,28 @@ public static class SettingsService
             {
                 _logger.LogWarning("Flow server cert or private key is not set, using default TLS config");
             }
+            else
+            {
+                _logger.LogInformation("Flow server certificates are available for mTLS connection");
+                
+                if (settings.FlowServerRootCACertBase64 != null)
+                {
+                    _logger.LogInformation("CA certificate is available for server validation");
+                }
+                else
+                {
+                    _logger.LogWarning("CA certificate is not available, server validation may be limited");
+                }
+                
+                if (settings.FlowServerDomain != null)
+                {
+                    _logger.LogInformation($"TLS domain is set for SNI: {settings.FlowServerDomain}");
+                }
+                else
+                {
+                    _logger.LogWarning("TLS domain is not set, SNI may not work properly");
+                }
+            }
 
             // Override FlowServerUrl with environment variable if available
             var workflowServerUrl = Environment.GetEnvironmentVariable("TEMPORAL_SERVER_URL");
@@ -121,6 +145,14 @@ public static class SettingsService
             }
 
             _logger.LogInformation($"Settings successfully loaded from server. e.g. Temporal server: {settings.FlowServerUrl}");
+            
+            // Debug: Log what certificates we received
+            _logger.LogInformation("=== DEBUG: Server Response Analysis ===");
+            _logger.LogInformation($"FlowServerCertBase64: {(string.IsNullOrEmpty(settings.FlowServerCertBase64) ? "NULL" : $"Present ({settings.FlowServerCertBase64.Length} chars)")}");
+            _logger.LogInformation($"FlowServerPrivateKeyBase64: {(string.IsNullOrEmpty(settings.FlowServerPrivateKeyBase64) ? "NULL" : $"Present ({settings.FlowServerPrivateKeyBase64.Length} chars)")}");
+            _logger.LogInformation($"FlowServerRootCACertBase64: {(string.IsNullOrEmpty(settings.FlowServerRootCACertBase64) ? "NULL" : $"Present ({settings.FlowServerRootCACertBase64.Length} chars)")}");
+            _logger.LogInformation($"FlowServerDomain: {(string.IsNullOrEmpty(settings.FlowServerDomain) ? "NULL" : settings.FlowServerDomain)}");
+            _logger.LogInformation("=== END DEBUG ===");
             
             return settings;
         } 
